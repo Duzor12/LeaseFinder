@@ -1,0 +1,109 @@
+{
+  "label": "Athens demo listings",
+  "fetchedAt": null,
+  "listings": [
+    {
+      "id": "athena-barrington",
+      "name": "Barrington Place",
+      "address": "139 Barrington Place, Apt. 3",
+      "coordinates": [
+        -83.3346,
+        33.9285
+      ],
+      "approximate": false,
+      "rent": 1025,
+      "beds": 2,
+      "baths": 2,
+      "type": "lease",
+      "basis": "unit",
+      "source": "Athena Management",
+      "url": "https://athenamanagement.appfolio.com/listings/listings"
+    },
+    {
+      "id": "athena-broad",
+      "name": "Old West Broad",
+      "address": "1632 Old West Broad Street",
+      "coordinates": [
+        -83.4024,
+        33.9525
+      ],
+      "approximate": false,
+      "rent": 1750,
+      "beds": 3,
+      "baths": 2,
+      "type": "lease",
+      "basis": "unit",
+      "source": "Athena Management",
+      "url": "https://athenamanagement.appfolio.com/listings/listings"
+    },
+    {
+      "id": "athena-northside",
+      "name": "Northside Drive",
+      "address": "110 Northside Drive",
+      "coordinates": [
+        -83.3661,
+        33.9757
+      ],
+      "approximate": false,
+      "rent": 2300,
+      "beds": 3,
+      "baths": 2,
+      "type": "lease",
+      "basis": "unit",
+      "source": "Athena Management",
+      "url": "https://athenamanagement.appfolio.com/listings/listings"
+    },
+    {
+      "id": "demo-harris",
+      "name": "Harris Place",
+      "address": "North Harris Street",
+      "coordinates": [
+        -83.3872,
+        33.9561
+      ],
+      "approximate": true,
+      "rent": 1551,
+      "beds": 2,
+      "baths": 2,
+      "type": "sublease",
+      "basis": "unit",
+      "source": "Archived Craigslist example",
+      "term": "Jan 1 – Jul 25, 2027"
+    },
+    {
+      "id": "demo-five-points",
+      "name": "Room in Five Points",
+      "address": "Five Points, Athens",
+      "coordinates": [
+        -83.3866,
+        33.9393
+      ],
+      "approximate": true,
+      "rent": 675,
+      "beds": 1,
+      "baths": 1,
+      "type": "sublease",
+      "basis": "room",
+      "source": "ReletMe example",
+      "url": "https://reletme.com/listings?q=Athens%2C+GA"
+    },
+    {
+      "id": "demo-arches",
+      "name": "Arches on the Lake",
+      "address": "Arches on the Lake, Athens",
+      "coordinates": [
+        -83.3764,
+        33.9145
+      ],
+      "approximate": true,
+      "rent": 1448,
+      "beds": 2,
+      "baths": 1,
+      "type": "sublease",
+      "basis": "unit",
+      "source": "Archived Off-Campus Universe example",
+      "term": "Jan – Jul 2027",
+      "url": "https://www.offcampus-universe.com/university/university-of-georgia/apartment-listings/2-bed-1-bath-arches-on-the-lake-a7c84db6-e49c-4c88-b701-36b473a79fe1"
+    }
+  ]
+}
