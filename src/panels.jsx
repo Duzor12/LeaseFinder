@@ -27,6 +27,8 @@ export function ListingFacts({ listing }) {
   const facts = [
     listing.beds == null ? null : listing.beds === 0 ? 'Studio' : `${listing.beds} bd`,
     listing.baths == null ? null : `${listing.baths} ba`,
+    listing.sqft ? `${listing.sqft.toLocaleString('en-US')} sq ft` : null,
+    listing.propertyType,
     listing.type === 'sublease' ? 'Sublease' : 'Lease',
     listing.term,
     listing.approximate ? 'approximate spot' : null,

@@ -278,6 +278,9 @@ button:disabled { cursor: default; }
   transition: width 500ms var(--spring), height 500ms var(--spring), opacity 300ms, box-shadow 300ms;
 }
 .pin-home:hover .pin-dot, .pin-home.is-hinted .pin-dot { width: 20px; height: 20px; }
+/* The reveal: each pin grows in on its own delay, nearest to the chosen place first. */
+.pin.is-popping .pin-dot { animation: pin-pop 450ms var(--spring) var(--pop-delay, 0s) both; }
+@keyframes pin-pop { from { scale: 0; opacity: 0; } }
 .pin-home.is-selected .pin-dot { width: 48px; height: 48px; box-shadow: 0 0 0 2.5px var(--cream), 0 10px 30px rgba(10, 0, 40, 0.55); }
 .pin-home.is-faded .pin-dot { width: 11px; height: 11px; opacity: 0.6; }
 .pin-home.is-faded:hover .pin-dot { opacity: 1; width: 16px; height: 16px; }

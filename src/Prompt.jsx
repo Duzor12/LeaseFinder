@@ -22,7 +22,7 @@ function useTypewriter(items, enabled) {
       setFrame({ index, count });
       timer = count < name.length
         ? setTimeout(reveal, 42 + Math.random() * 46)
-        : setTimeout(erase, still ? 2800 : 1900);
+        : setTimeout(erase, still ? 2800 : 2500);
     };
     const erase = () => {
       count = still ? 0 : Math.max(0, count - 2);
@@ -49,9 +49,10 @@ function useTypewriter(items, enabled) {
  * Typing: the best match completes inline as ghost text. Return takes it, Tab or → fills it in,
  * ↑ ↓ step through other matches. Return on an already chosen value calls onConfirm.
  * `local(query)` answers instantly; `remote(query, signal)` (optional) adds online results after.
+ * `onType` fires on every keystroke, e.g. to halt a preview animation.
  */
 export default function Prompt({
-  label, suggestions, local, remote, onPick, onConfirm, onPreview,
+  label, suggestions, local, remote, onPick, onConfirm, onPreview, onType,
   initialText = '', autoFocus, emptyNote = 'nothing in Athens matches',
 }) {
   const id = useId();
@@ -170,6 +171,7 @@ export default function Prompt({
           placeholder={writer.item?.name}
           aria-describedby={`${id}-hint`}
           onChange={event => {
+            onType?.();
             setText(event.target.value);
             setActive(0);
           }}

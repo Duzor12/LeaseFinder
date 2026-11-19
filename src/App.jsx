@@ -29,6 +29,8 @@ const localPlaces = () => suggestedPlaces;
 export default function App() {
   const [step, setStep] = useState('where');
   const [snapshot, setSnapshot] = useState(null);
+  const [area, setArea] = useState(areas[0]);
+  const [reveal, setReveal] = useState(null);
   const [filters, setFilters] = useState({ maxRent: '', beds: 0, type: 'all' });
   const [selectedId, setSelectedId] = useState(null);
   const [baselineId, setBaselineId] = useState(null);
@@ -56,6 +58,16 @@ export default function App() {
   const listingOptions = useMemo(() => listings.map(listing => ({
     name: listing.name, also: listing.address, coordinates: listing.coordinates, listing,
   })), [listings]);
+  // What the pill suggests while you pick: the closest few to the chosen area,
+  // or the cheapest few when the whole city was chosen.
+  const featuredOptions = useMemo(() => {
+    const [lon, lat] = area.coordinates;
+    const distance = ({ coordinates: [x, y] }) => (x - lon) ** 2 + (y - lat) ** 2;
+    const ranked = [...listingOptions].sort((a, b) => (area.city
+      ? a.listing.rent - b.listing.rent
+      : distance(a) - distance(b)));
+    return ranked.slice(0, 8);
+  }, [listingOptions, area]);
   const selected = allListings.find(listing => listing.id === selectedId) ?? null;
   const baseline = allListings.find(listing => listing.id === baselineId) ?? null;
   const destinations = useMemo(() => ['work', 'class']
@@ -126,7 +138,7 @@ export default function App() {
   }
 
   function previewArea(place) {
-    if (drift) look({ ...areaView(place), duration: 2600 });
+    if (drift) look({ ...areaView(place), duration: 2800 });
   }
 
   function selectListing(listing) {
@@ -141,7 +153,8 @@ export default function App() {
     if (step !== 'where' && step !== 'pick') return;
     setSelectedId(listing.id);
     setHintId(null);
-    const zoomIn = { center: listing.coordinates, zoom: 15.5, duration: 1200 };
+    // A unit in a big building zooms in further, so the building's other units fan out around it.
+    const zoomIn = { center: listing.coordinates, zoom: listing.building > 1 ? 17.2 : 15.5, duration: 1200 };
     if (step === 'where') go('pick', zoomIn);
     else look(zoomIn);
   }
@@ -213,7 +226,8 @@ export default function App() {
   const placing = step === 'work' || step === 'class' ? step : null;
   const progress = (flow.indexOf(step) + 1) / flow.length;
 
-  const mapListings = step === 'where' || step === 'pick' ? listings
+  const mapListings = step === 'where' ? []
+    : step === 'pick' ? listings
     : step === 'result' ? listings.concat(selected && !listings.includes(selected) ? [selected] : [])
       : selected ? [selected] : [];
   const showRoutes = step === 'work' || step === 'class' || step === 'result' || (step === 'travel' && mode);
@@ -252,13 +266,17 @@ export default function App() {
     control = (
       <Prompt
         key="where" label={titles.where} suggestions={areas} local={localAreas} remote={searchRemote} autoFocus
-        onPreview={previewArea} onPick={place => go('pick', areaView(place))}
+        onPreview={previewArea} onType={() => look({ stop: true })} onPick={place => {
+          setArea(place);
+          setReveal({ id: Date.now(), from: place.coordinates });
+          go('pick', areaView(place));
+        }}
       />
     );
   } else if (step === 'pick') {
     control = (
       <Prompt
-        key="pick" label={titles.pick} suggestions={listingOptions} local={localListings} autoFocus
+        key="pick" label={titles.pick} suggestions={featuredOptions} local={localListings} autoFocus
         initialText={selected?.name ?? ''} emptyNote="no place by that name"
         onPreview={option => setHintId(option.listing.id)}
         onPick={option => selectListing(option.listing)}
@@ -342,7 +360,7 @@ export default function App() {
             destinations={destinations} placing={placing}
             onPlace={coordinates => pinStop(placing, coordinates)}
             onMove={(kind, coordinates) => pinStop(kind, coordinates, false)}
-            routes={routeLines} camera={camera} padding={padding} onUserMove={() => setDrift(false)}
+            routes={routeLines} camera={camera} padding={padding} onUserMove={() => setDrift(false)} reveal={reveal}
           />
           {step === 'result' && result && (
             <div className="map-panel">

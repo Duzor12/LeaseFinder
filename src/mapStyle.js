@@ -27,6 +27,12 @@ export const mapStyle = {
       attribution: '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>',
     },
     routes: { type: 'geojson', data: emptyCollection() },
+    // Rentals, grouped into counted circles until you zoom in past street level.
+    // Each feature carries a reveal `delay`; a cluster appears with its earliest member.
+    listings: {
+      type: 'geojson', data: emptyCollection(), cluster: true, clusterRadius: 52, clusterMaxZoom: 16,
+      clusterProperties: { delay: ['min', ['get', 'delay']] },
+    },
   },
   layers: [
     { id: 'ground', type: 'background', paint: { 'background-color': ink.ground } },
@@ -133,6 +139,27 @@ export const mapStyle = {
         'text-letter-spacing': 0.3,
       },
       paint: { 'text-color': ink.district, 'text-halo-color': ink.halo, 'text-halo-width': 1 },
+    },
+    {
+      id: 'clusters', type: 'circle', source: 'listings', filter: ['has', 'point_count'],
+      paint: {
+        'circle-color': '#a3160f',
+        'circle-radius': ['step', ['get', 'point_count'], 14, 10, 17, 40, 21, 120, 25],
+        'circle-stroke-color': '#f4eee4',
+        'circle-stroke-width': 2,
+        'circle-opacity': 1,
+        'circle-stroke-opacity': 1,
+      },
+    },
+    {
+      id: 'cluster-count', type: 'symbol', source: 'listings', filter: ['has', 'point_count'],
+      layout: {
+        'text-field': ['get', 'point_count_abbreviated'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': 11.5,
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': '#f4eee4', 'text-opacity': 1 },
     },
   ],
 };

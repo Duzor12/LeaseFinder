@@ -7,18 +7,36 @@ import { money } from './simulation.js';
 
 const destinationLabels = { work: 'Work', class: 'Class' };
 
+// The reveal: listings appear in a ripple from the chosen place, nearest first.
+const RIPPLE = 1.1; // seconds for the ripple to reach the farthest listing
+const POP = 0.4; // seconds each circle takes to grow in
+const clusterRadius = ['step', ['get', 'point_count'], 14, 10, 17, 40, 21, 120, 25];
+
+// Paint for the cluster layers at `t` seconds into the reveal.
+function paintClusters(instance, t, faded) {
+  const shown = ['min', 1, ['max', 0, ['/', ['-', t, ['get', 'delay']], POP]]];
+  const opacity = ['*', faded ? 0.55 : 1, shown];
+  const grow = ['interpolate', ['linear'], shown, 0, 0, 0.6, 1.15, 1, 1];
+  instance.setPaintProperty('clusters', 'circle-opacity', opacity);
+  instance.setPaintProperty('clusters', 'circle-stroke-opacity', opacity);
+  instance.setPaintProperty('clusters', 'circle-radius', ['*', clusterRadius, grow]);
+  instance.setPaintProperty('cluster-count', 'text-opacity', opacity);
+}
+
 /**
- * listings     places to show as pins (the selected one is drawn large)
+ * listings     rentals to show; nearby ones group into counted clusters until zoomed in
+ *              (the selected one is always its own large pin)
  * hintId       a listing to lift slightly, e.g. the one the pill is suggesting
  * destinations [{ kind: 'work' | 'class', name, coordinates }], draggable
  * placing      'work' | 'class' | null, a click on the map places that pin
  * routes       [{ kind, coordinates }] road geometry
- * camera       { id, points | center, zoom, duration }; a new id moves the camera
+ * camera       { id, points | center, zoom, duration } moves the camera; { id, stop: true } halts it
  * onUserMove   called when the person drags or zooms the map themselves
+ * reveal       { id, from: [lon, lat] }; a new id makes the listings ripple in from `from`
  */
 export default function AthensMap({
   listings, selectedId, hintId, faded, onSelect, destinations, placing, onPlace, onMove,
-  routes, camera, padding, onUserMove,
+  routes, camera, padding, onUserMove, reveal,
 }) {
   const container = useRef(null);
   const map = useRef(null);
@@ -27,6 +45,12 @@ export default function AthensMap({
   const callbacks = useRef({});
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Listings not currently folded into a cluster. Only these get HTML pins.
+  const [loose, setLoose] = useState(() => new Set());
+  // When the current reveal started, where from, and how far away the farthest listing is.
+  const ripple = useRef({ start: -Infinity, from: null, reach: 1 });
+  const fadedRef = useRef(faded);
+  fadedRef.current = faded;
   callbacks.current = { onSelect, onPlace, onMove, onUserMove };
 
   useEffect(() => {
@@ -58,6 +82,34 @@ export default function AthensMap({
       instance.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
       setReady(true);
     });
+    const updateLoose = () => {
+      if (!instance.getSource('listings') || !instance.isSourceLoaded('listings')) return;
+      const ids = new Set(instance.querySourceFeatures('listings')
+        .filter(feature => !feature.properties.cluster)
+        .map(feature => feature.properties.id));
+      setLoose(current => (current.size === ids.size && [...ids].every(id => current.has(id)) ? current : ids));
+    };
+    let pending = false;
+    const updateSoon = () => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => { pending = false; updateLoose(); });
+    };
+    instance.on('move', updateSoon);
+    instance.on('moveend', updateLoose);
+    instance.on('sourcedata', event => { if (event.sourceId === 'listings' && event.isSourceLoaded) updateSoon(); });
+
+    // Tapping a cluster zooms to where it splits apart.
+    instance.on('click', 'clusters', async event => {
+      const feature = event.features?.[0];
+      if (!feature) return;
+      callbacks.current.onUserMove?.();
+      const zoom = await instance.getSource('listings').getClusterExpansionZoom(feature.properties.cluster_id);
+      instance.easeTo({ center: feature.geometry.coordinates, zoom: Math.min(zoom + 0.3, 17), duration: 650 });
+    });
+    instance.on('mouseenter', 'clusters', () => { instance.getCanvas().style.cursor = 'pointer'; });
+    instance.on('mouseleave', 'clusters', () => { instance.getCanvas().style.cursor = ''; });
+
     const userMoved = event => { if (event.originalEvent) callbacks.current.onUserMove?.(); };
     instance.on('dragstart', userMoved);
     instance.on('zoomstart', userMoved);
@@ -77,12 +129,64 @@ export default function AthensMap({
     };
   }, []);
 
-  // Listing pins: kept between renders so size changes animate.
+  // Seconds after the reveal starts that a listing appears: nearer ones first.
+  const delayOf = coordinates => {
+    const { from, reach } = ripple.current;
+    if (!from) return 0;
+    const distance = Math.hypot(coordinates[0] - from[0], coordinates[1] - from[1]);
+    return 0.1 + RIPPLE * Math.min(1, distance / reach) ** 0.8;
+  };
+  const elapsed = () => (performance.now() - ripple.current.start) / 1000;
+
+  // Start a new ripple.
+  useEffect(() => {
+    if (!reveal?.from) return;
+    const reach = Math.max(0.005, ...listings.map(({ coordinates: [x, y] }) =>
+      Math.hypot(x - reveal.from[0], y - reveal.from[1])));
+    ripple.current = { start: performance.now(), from: reveal.from, reach };
+    // listings are read when the reveal starts, not followed afterwards.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal?.id]);
+
+  useEffect(() => {
+    if (!ready) return;
+    map.current.getSource('listings').setData({
+      type: 'FeatureCollection',
+      features: listings.filter(listing => listing.id !== selectedId).map(listing => ({
+        type: 'Feature',
+        properties: { id: listing.id, delay: delayOf(listing.coordinates) },
+        geometry: { type: 'Point', coordinates: listing.coordinates },
+      })),
+    });
+    // delayOf reads the ripple ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, listings, selectedId, reveal?.id]);
+
+  // Animate the clusters in, or just set their resting state.
+  useEffect(() => {
+    if (!ready) return;
+    const instance = map.current;
+    const end = RIPPLE + POP + 0.2;
+    let frame;
+    const tick = () => {
+      const t = elapsed();
+      paintClusters(instance, t < end ? t : 1e4, fadedRef.current);
+      if (t < end) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+    // elapsed reads the ripple ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, faded, reveal?.id]);
+
+  // HTML pins for loose listings, plus the selected and suggested ones.
+  // Kept between renders so size changes animate.
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
     const markers = listingMarkers.current;
-    const visible = new Set(listings.map(listing => listing.id));
+    const pinned = listings.filter(listing => loose.has(listing.id) || listing.id === selectedId || listing.id === hintId);
+    const visible = new Set(pinned.map(listing => listing.id));
 
     for (const [id, marker] of markers) {
       if (!visible.has(id)) {
@@ -91,7 +195,7 @@ export default function AthensMap({
       }
     }
 
-    for (const listing of listings) {
+    for (const listing of pinned) {
       let marker = markers.get(listing.id);
       if (!marker) {
         const element = document.createElement('button');
@@ -101,6 +205,12 @@ export default function AthensMap({
           event.stopPropagation();
           callbacks.current.onSelect?.(marker.listing);
         });
+        const wait = delayOf(listing.coordinates) - elapsed();
+        if (wait > -POP) {
+          element.classList.add('is-popping');
+          element.style.setProperty('--pop-delay', `${Math.max(0, wait)}s`);
+          element.addEventListener('animationend', () => element.classList.remove('is-popping'), { once: true });
+        }
         marker = new maplibregl.Marker({ element }).setLngLat(listing.coordinates).addTo(instance);
         markers.set(listing.id, marker);
       }
@@ -121,7 +231,7 @@ export default function AthensMap({
       element.querySelector('strong').textContent = listing.name;
       element.querySelector('.pin-label > span').textContent = `${money(listing.rent)}${listing.basis === 'room' ? ' / room' : ''}`;
     }
-  }, [listings, selectedId, hintId, faded]);
+  }, [listings, loose, selectedId, hintId, faded]);
 
   // Work and class pins.
   useEffect(() => {
@@ -180,6 +290,10 @@ export default function AthensMap({
   useEffect(() => {
     const instance = map.current;
     if (!instance || !camera) return;
+    if (camera.stop) {
+      instance.stop();
+      return;
+    }
     instance.resize();
     const edges = typeof padding === 'number' ? { top: padding, bottom: padding, left: padding, right: padding } : padding;
     const duration = camera.duration ?? 900;
