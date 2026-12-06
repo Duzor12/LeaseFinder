@@ -377,7 +377,10 @@ export default function App() {
 
       {ask && (
         <footer className="foot">
-          <button type="button" className="wordmark-text" onClick={startOver}><i className="mark" aria-hidden="true" />LeaseFinder</button>
+          <span>
+            <button type="button" className="wordmark-text" onClick={startOver}><i className="mark" aria-hidden="true" />LeaseFinder</button>
+            <a className="foot-link" href="#how">How it works</a>
+          </span>
           <span>The best lease simulator Athens has to offer.</span>
         </footer>
       )}
